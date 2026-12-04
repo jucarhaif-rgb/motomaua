@@ -5,102 +5,525 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MotoMauá</title>
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#17181a}
-main{max-width:420px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:14px}
-section{display:flex;flex-direction:column;gap:14px}
-[hidden]{display:none!important}
-h1{margin:0;font-size:28px}
-input,button{font:inherit;font-size:18px;min-height:52px;border-radius:12px;box-sizing:border-box}
-input{border:1px solid #70747a;padding:0 14px;width:100%}
-button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
-.principal{background:#ffc400;border:0;font-weight:800}
-#chamar{width:230px;height:230px;border-radius:50%;font-size:30px;align-self:center;margin-top:24px}
-#estrelas{display:flex;justify-content:space-between}
-#estrelas button{border:0;font-size:42px;color:#8a6100;padding:0}
-#erro{color:#a40000}
+:root {
+  --bg: #ffffff;
+  --fg: #17181a;
+  --card: #f4f5f7;
+  --border: #70747a;
+  --btn-bg: #ffffff;
+  --btn-fg: #17181a;
+  --erro: #a40000;
+}
+body.modo-moto {
+  --bg: #17181a;
+  --fg: #ffffff;
+  --card: #242629;
+  --border: #888888;
+  --btn-bg: #d5d7da;
+  --btn-fg: #17181a;
+  --erro: #ff9d9d;
+}
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  transition: background .2s, color .2s;
+}
+main {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 20px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+section { display: flex; flex-direction: column; gap: 14px; }
+[hidden] { display: none !important; }
+h1 { margin: 0; font-size: 26px; }
+p { margin: 0; font-size: 17px; white-space: pre-line; }
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.seletor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--card);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  gap: 4px;
+}
+.seletor button {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-weight: 700;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.seletor button.ativo {
+  background: #ffc400;
+  color: #17181a;
+}
+
+input, button, a.botao {
+  font: inherit;
+  font-size: 18px;
+  min-height: 54px;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+input {
+  border: 1px solid var(--border);
+  padding: 0 14px;
+  width: 100%;
+  background: #fff;
+  color: #17181a;
+}
+button, a.botao {
+  border: 1px solid var(--border);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-weight: 700;
+  cursor: pointer;
+}
+a.botao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: #fff;
+}
+.amarelo { background: #ffc400 !important; color: #17181a !important; border: 0 !important; }
+.verde { background: #7be0a0 !important; color: #17181a !important; border: 0 !important; }
+.link-btn {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--fg) !important;
+  text-decoration: underline;
+  min-height: 40px;
+  font-size: 16px;
+}
+.sair-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-radius: 8px;
+}
+
+#chamar {
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  font-size: 30px;
+  font-weight: 800;
+  align-self: center;
+  margin-top: 16px;
+}
+#botoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.estrelas { display: flex; justify-content: space-between; }
+.estrelas button {
+  border: 0 !important;
+  background: none !important;
+  font-size: 42px;
+  color: #d49b00;
+  padding: 0;
+}
+body.modo-moto .estrelas button { color: #ffc400; }
+#erro { color: var(--erro); font-weight: 600; }
 </style>
 </head>
 <body>
 <main>
-<div><strong style="font-size:24px">MotoMauá</strong><br>chamou, chegou. <small>(versão de teste)</small></div>
-<p id="erro" role="alert" hidden></p>
-<p id="carregando">Carregando…</p>
-<section id="cadastro" hidden>
-  <h1>Seu cadastro</h1>
-  <input id="nome" placeholder="Seu nome" aria-label="Seu nome" autocomplete="name">
-  <input id="telefone" placeholder="Telefone com DDD" aria-label="Telefone com DDD" inputmode="tel">
-  <button class="principal" id="salvar">Continuar</button>
-</section>
-<section id="inicio" hidden>
-  <h1>Precisa de um mototáxi?</h1>
-  <input id="referencia" placeholder="Ponto de referência (opcional)" aria-label="Ponto de referência">
-  <button class="principal" id="chamar">CHAMAR</button>
-</section>
-<section id="procurando" hidden>
-  <h1>Procurando mototaxista…</h1>
-  <p id="demora" hidden>Está demorando mais que o normal. Você pode esperar ou cancelar.</p>
-  <button class="cancelar">Cancelar chamado</button>
-</section>
-<section id="aceito" hidden>
-  <h1>Mototaxista a caminho</h1>
-  <p id="dados" style="white-space:pre-line;font-size:20px"></p>
-  <p>Confira o colete e a placa. O valor é combinado com ele.</p>
-  <button class="cancelar">Cancelar chamado</button>
-</section>
-<section id="avaliar" hidden>
-  <h1>Avalie o mototaxista</h1>
-  <div id="estrelas"></div>
-  <button id="pular">Agora não</button>
-</section>
+  <div class="topo">
+    <div>
+      <strong style="font-size:24px">MotoMauá</strong><br>
+      <small id="subtitulo">chamou, chegou.</small>
+    </div>
+    <button id="btn-sair" class="sair-btn" hidden>Sair</button>
+  </div>
+
+  <!-- BOTÃO SELETOR PASSAGEIRO / MOTOTÁXI -->
+  <div class="seletor" role="tablist" aria-label="Escolha o perfil">
+    <button type="button" id="tab-passageiro" class="ativo" data-perfil="passageiro">Passageiro</button>
+    <button type="button" id="tab-mototaxi" data-perfil="mototaxi">Mototáxi</button>
+  </div>
+
+  <p id="erro" role="alert" hidden></p>
+  <p id="carregando">Carregando…</p>
+
+  <!-- 1. TELA DE LOGIN / CADASTRO DE ACESSO -->
+  <section id="auth" hidden>
+    <h1 id="auth-titulo">Entrar como Passageiro</h1>
+    <input id="auth-cpf" placeholder="CPF (somente números)" inputmode="numeric" maxlength="14" autocomplete="username">
+    <input id="auth-senha" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password">
+
+    <!-- Campos extras apenas quando clicar em "Criar cadastro" -->
+    <div id="auth-campos-cadastro" style="display:flex;flex-direction:column;gap:14px" hidden>
+      <input id="cad-nome" placeholder="Nome completo" autocomplete="name">
+      <input id="cad-telefone" placeholder="Telefone com DDD" inputmode="tel" autocomplete="tel">
+      <div id="cad-campos-moto" style="display:flex;flex-direction:column;gap:14px" hidden>
+        <input id="cad-colete" placeholder="Número do colete">
+        <input id="cad-placa" placeholder="Placa da moto">
+        <input id="cad-cnh" placeholder="Número da CNH" inputmode="numeric">
+      </div>
+    </div>
+
+    <button class="amarelo" id="auth-enviar">Entrar</button>
+    <button type="button" class="link-btn" id="auth-alternar">Não tem cadastro? Fazer cadastro</button>
+  </section>
+
+  <!-- 2. COMPLETAR PERFIL (caso a conta exista no outro perfil e entre pela primeira vez neste) -->
+  <section id="completar-perfil" hidden>
+    <h1 id="comp-titulo">Completar cadastro</h1>
+    <input id="comp-nome" placeholder="Nome completo">
+    <input id="comp-telefone" placeholder="Telefone com DDD" inputmode="tel">
+    <div id="comp-campos-moto" style="display:flex;flex-direction:column;gap:14px" hidden>
+      <input id="comp-colete" placeholder="Número do colete">
+      <input id="comp-placa" placeholder="Placa da moto">
+      <input id="comp-cnh" placeholder="Número da CNH" inputmode="numeric">
+    </div>
+    <button class="amarelo" id="comp-salvar">Salvar e continuar</button>
+  </section>
+
+  <!-- 3. TELAS DO PASSAGEIRO -->
+  <section id="p-inicio" hidden>
+    <h1>Precisa de um mototáxi?</h1>
+    <input id="p-referencia" placeholder="Ponto de referência (opcional)">
+    <button class="amarelo" id="chamar">CHAMAR</button>
+  </section>
+
+  <section id="p-procurando" hidden>
+    <h1>Procurando mototaxista…</h1>
+    <p id="p-demora" hidden>Está demorando mais que o normal. Você pode esperar ou cancelar.</p>
+    <button id="p-cancelar-1">Cancelar chamado</button>
+  </section>
+
+  <section id="p-aceito" hidden>
+    <h1>Mototaxista a caminho</h1>
+    <p id="p-dados" style="font-size:20px"></p>
+    <p>Confira o colete e a placa. O valor é combinado com ele.</p>
+    <button id="p-cancelar-2">Cancelar chamado</button>
+  </section>
+
+  <section id="p-avaliar" hidden>
+    <h1>Avalie o mototaxista</h1>
+    <div class="estrelas" id="p-estrelas"></div>
+    <button id="p-pular">Agora não</button>
+  </section>
+
+  <!-- 4. TELAS DO MOTOTÁXI -->
+  <section id="m-espera" hidden>
+    <h1>Cadastro em análise</h1>
+    <p>Aguarde a aprovação do administrador para começar a receber chamados.</p>
+  </section>
+
+  <section id="m-painel" hidden>
+    <p id="m-status"></p>
+    <div id="botoes">
+      <button class="verde" data-s="livre">Livre</button>
+      <button class="amarelo" data-s="ocupado">Ocupado</button>
+      <button data-s="offline">Offline</button>
+    </div>
+    <button id="m-som">🔔 Ativar e testar o som</button>
+    <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
+  </section>
+
+  <section id="m-oferta" hidden>
+    <h1>Novo chamado!</h1>
+    <p id="m-oferta-dados"></p>
+    <button class="amarelo" id="m-aceitar" style="min-height:80px;font-size:26px">ACEITAR</button>
+  </section>
+
+  <section id="m-corrida" hidden>
+    <h1>Buscar passageiro</h1>
+    <p id="m-corrida-dados"></p>
+    <p id="m-alerta" class="amarelo" style="padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
+    <a class="botao" id="m-mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
+    <button class="verde" id="m-finalizar">Finalizar corrida</button>
+  </section>
+
+  <section id="m-avaliar" hidden>
+    <h1>Avalie o passageiro</h1>
+    <div class="estrelas" id="m-estrelas"></div>
+  </section>
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $ = id => document.getElementById(id);
-let db, chamado = null;
-const telas = ['cadastro','inicio','procurando','aceito','avaliar'];
-function mostrar(t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = x !== t); }
-function erro(msg){ $('erro').textContent = msg || ''; $('erro').hidden = !msg; }
-function ler(){ try { return localStorage.getItem('pulado'); } catch { return null; } }
-let pulado = ler();
+const SUPABASE_URL = 'https://ppodgauobxbvaalkrrav.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9';
 
-async function atualizar(){
+let db = null;
+let session = null;
+let perfil = localStorage.getItem('motomaua_perfil') || 'passageiro'; // 'passageiro' | 'mototaxi'
+let modoCadastro = false;
+let chamado = null;
+let dadosMoto = null;
+let posicao = null;
+let audio = null;
+let watchId = null;
+let timerCiclo = null;
+let pulado = (() => { try { return localStorage.getItem('pulado'); } catch { return null; } })();
+
+const todasTelas = [
+  'auth', 'completar-perfil',
+  'p-inicio', 'p-procurando', 'p-aceito', 'p-avaliar',
+  'm-espera', 'm-painel', 'm-oferta', 'm-corrida', 'm-avaliar'
+];
+
+function mostrar(...ids) {
+  $('carregando').hidden = true;
+  todasTelas.forEach(t => $(t).hidden = !ids.includes(t));
+}
+
+function erro(msg) {
+  $('carregando').hidden = true;
+  $('erro').textContent = msg || '';
+  $('erro').hidden = !msg;
+}
+
+function somenteNumeros(v) {
+  return (v || '').replace(/\D/g, '');
+}
+
+function cpfParaEmail(cpf) {
+  return `${somenteNumeros(cpf)}@cpf.motomaua.app`;
+}
+
+function aplicarPerfilUI() {
+  const ehMoto = perfil === 'mototaxi';
+  document.body.classList.toggle('modo-moto', ehMoto);
+  $('tab-passageiro').classList.toggle('ativo', !ehMoto);
+  $('tab-mototaxi').classList.toggle('ativo', ehMoto);
+  $('subtitulo').textContent = ehMoto ? 'painel do mototaxista' : 'chamou, chegou.';
+  $('cad-campos-moto').hidden = !ehMoto;
+  $('comp-campos-moto').hidden = !ehMoto;
+  atualizarTextoAuth();
+}
+
+function atualizarTextoAuth() {
+  const label = perfil === 'mototaxi' ? 'Mototáxi' : 'Passageiro';
+  $('auth-titulo').textContent = modoCadastro ? `Cadastro de ${label}` : `Entrar como ${label}`;
+  $('auth-enviar').textContent = modoCadastro ? 'Cadastrar e entrar' : 'Entrar';
+  $('auth-alternar').textContent = modoCadastro
+    ? 'Já tem cadastro? Fazer login'
+    : 'Não tem cadastro? Fazer cadastro';
+  $('auth-campos-cadastro').hidden = !modoCadastro;
+}
+
+// Alternar botão seletor Passageiro / Mototáxi
+document.querySelectorAll('[data-perfil]').forEach(btn => {
+  btn.onclick = () => {
+    const novo = btn.dataset.perfil;
+    if (novo === perfil) return;
+    perfil = novo;
+    localStorage.setItem('motomaua_perfil', perfil);
+    erro();
+    aplicarPerfilUI();
+    if (session) {
+      pararCiclo();
+      carregarPerfilLogado();
+    }
+  };
+});
+
+// Alternar Login <-> Fazer Cadastro
+$('auth-alternar').onclick = () => {
+  erro();
+  modoCadastro = !modoCadastro;
+  atualizarTextoAuth();
+};
+
+function pararCiclo() {
+  if (timerCiclo) { clearTimeout(timerCiclo); timerCiclo = null; }
+  if (watchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+}
+
+async function salvarPassageiro(userId, nome, telefone, cpf) {
+  // Tenta salvar com CPF; se a coluna ainda não existir na tabela, salva sem CPF
+  let r = await db.from('passageiros').insert({ id: userId, nome, telefone, cpf });
+  if (r.error && /column .*cpf.* does not exist/i.test(r.error.message)) {
+    r = await db.from('passageiros').insert({ id: userId, nome, telefone });
+  }
+  return r;
+}
+
+async function salvarMototaxista(userId, dados) {
+  return await db.from('mototaxistas').insert({
+    id: userId,
+    nome: dados.nome,
+    cpf: dados.cpf,
+    telefone: dados.telefone,
+    colete: dados.colete,
+    placa: dados.placa.toUpperCase(),
+    cnh: dados.cnh
+  });
+}
+
+// Submit de Login ou Cadastro
+$('auth-enviar').onclick = async () => {
+  erro();
+  const cpf = somenteNumeros($('auth-cpf').value);
+  const senha = $('auth-senha').value;
+
+  if (cpf.length !== 11) return erro('Informe um CPF válido com 11 números.');
+  if (senha.length < 6) return erro('A senha deve ter pelo menos 6 caracteres.');
+
+  const email = cpfParaEmail(cpf);
+  $('auth-enviar').disabled = true;
+
+  try {
+    if (!modoCadastro) {
+      // LOGIN
+      const r = await db.auth.signInWithPassword({ email, password: senha });
+      if (r.error) return erro('CPF ou senha incorretos.');
+      session = r.data.session;
+      $('btn-sair').hidden = false;
+      await carregarPerfilLogado();
+    } else {
+      // CADASTRO
+      const nome = $('cad-nome').value.trim();
+      const telefone = somenteNumeros($('cad-telefone').value);
+      if (!nome || telefone.length < 10) return erro('Preencha nome completo e telefone com DDD.');
+
+      let extrasMoto = null;
+      if (perfil === 'mototaxi') {
+        const colete = $('cad-colete').value.trim();
+        const placa = $('cad-placa').value.trim();
+        const cnh = somenteNumeros($('cad-cnh').value);
+        if (!colete || !placa || !cnh) return erro('Preencha colete, placa e CNH.');
+        extrasMoto = { nome, cpf, telefone, colete, placa, cnh };
+      }
+
+      const sign = await db.auth.signUp({ email, password: senha });
+      if (sign.error) {
+        return erro(sign.error.message.includes('already registered')
+          ? 'Este CPF já possui cadastro. Clique em "Já tem cadastro? Fazer login".'
+          : sign.error.message);
+      }
+
+      // Caso o Supabase não retorne sessão imediata, faz login em seguida
+      session = sign.data.session;
+      if (!session) {
+        const loginAfter = await db.auth.signInWithPassword({ email, password: senha });
+        if (loginAfter.error) return erro(loginAfter.error.message);
+        session = loginAfter.data.session;
+      }
+
+      const ins = perfil === 'mototaxi'
+        ? await salvarMototaxista(session.user.id, extrasMoto)
+        : await salvarPassageiro(session.user.id, nome, telefone, cpf);
+
+      if (ins.error) {
+        return erro(ins.error.code === '23505'
+          ? 'CPF, telefone ou colete já cadastrado.'
+          : ins.error.message);
+      }
+
+      $('btn-sair').hidden = false;
+      await carregarPerfilLogado();
+    }
+  } finally {
+    $('auth-enviar').disabled = false;
+  }
+};
+
+// Verifica se o usuário logado já possui registro no perfil selecionado
+async function carregarPerfilLogado() {
+  pararCiclo();
+  $('carregando').hidden = false;
+  $('btn-sair').hidden = false;
+
+  if (perfil === 'passageiro') {
+    const p = await db.from('passageiros').select('id').eq('id', session.user.id).maybeSingle();
+    if (p.error) return erro(p.error.message);
+    if (!p.data) {
+      $('comp-titulo').textContent = 'Completar cadastro de Passageiro';
+      $('comp-campos-moto').hidden = true;
+      return mostrar('completar-perfil');
+    }
+    cicloPassageiro();
+  } else {
+    const m = await db.from('mototaxistas').select('id').eq('id', session.user.id).maybeSingle();
+    if (m.error) return erro(m.error.message);
+    if (!m.data) {
+      $('comp-titulo').textContent = 'Completar cadastro de Mototáxi';
+      $('comp-campos-moto').hidden = false;
+      return mostrar('completar-perfil');
+    }
+    iniciarGPSMoto();
+    cicloMoto();
+  }
+}
+
+$('comp-salvar').onclick = async () => {
+  erro();
+  const nome = $('comp-nome').value.trim();
+  const telefone = somenteNumeros($('comp-telefone').value);
+  const cpf = somenteNumeros((session.user.email || '').split('@')[0]);
+  if (!nome || telefone.length < 10) return erro('Preencha nome e telefone com DDD.');
+
+  let r;
+  if (perfil === 'passageiro') {
+    r = await salvarPassageiro(session.user.id, nome, telefone, cpf);
+  } else {
+    const colete = $('comp-colete').value.trim();
+    const placa = $('comp-placa').value.trim();
+    const cnh = somenteNumeros($('comp-cnh').value);
+    if (!colete || !placa || !cnh) return erro('Preencha colete, placa e CNH.');
+    r = await salvarMototaxista(session.user.id, { nome, cpf, telefone, colete, placa, cnh });
+  }
+  if (r.error) return erro(r.error.code === '23505' ? 'Dados já cadastrados.' : r.error.message);
+  carregarPerfilLogado();
+};
+
+// Sair da conta
+$('btn-sair').onclick = async () => {
+  pararCiclo();
+  await db.auth.signOut();
+  session = null;
+  chamado = null;
+  dadosMoto = null;
+  $('btn-sair').hidden = true;
+  erro();
+  mostrar('auth');
+};
+
+/* ================= FLUXO PASSAGEIRO ================= */
+async function atualizarPassageiro() {
   const { data, error } = await db.rpc('meu_chamado');
   if (error) return erro('Falha de conexão: ' + error.message);
   chamado = data;
   const s = data && data.situacao;
   if (s === 'procurando') {
-    $('demora').hidden = Date.now() - new Date(data.criado_em) < 120000;
-    mostrar('procurando');
+    $('p-demora').hidden = Date.now() - new Date(data.criado_em) < 120000;
+    mostrar('p-procurando');
   } else if (s === 'aceito') {
-    $('dados').textContent = `${data.nome}\nColete: ${data.colete}\nPlaca: ${data.placa}\nNota: ${data.nota}`;
-    mostrar('aceito');
+    $('p-dados').textContent = `${data.nome}\nColete: ${data.colete}\nPlaca: ${data.placa}\nNota: ${data.nota}`;
+    mostrar('p-aceito');
   } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
-    mostrar('avaliar');
-  } else mostrar('inicio');
-}
-async function ciclo(){ try { await atualizar(); } finally { setTimeout(ciclo, 4000); } }
-
-async function iniciar(){
-  if (!window.supabase) { $('carregando').hidden = true; return erro('Sem internet. Recarregue a página.'); }
-  db = window.supabase.createClient('https://ppodgauobxbvaalkrrav.supabase.co',
-    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
-  let { data: { session } } = await db.auth.getSession();
-  if (!session) {
-    const r = await db.auth.signInAnonymously();
-    if (r.error) { $('carregando').hidden = true; return erro('Não foi possível entrar: ' + r.error.message); }
-    session = r.data.session;
+    mostrar('p-avaliar');
+  } else {
+    mostrar('p-inicio');
   }
-  const p = await db.from('passageiros').select('id').eq('id', session.user.id).maybeSingle();
-  if (p.error) { $('carregando').hidden = true; return erro(p.error.message); }
-  if (p.data) return ciclo();
-  mostrar('cadastro');
-  $('salvar').onclick = async () => {
-    const nome = $('nome').value.trim(), telefone = $('telefone').value.replace(/\D/g,'');
-    if (!nome || telefone.length < 10) return erro('Preencha o nome e o telefone com DDD.');
-    const r = await db.from('passageiros').insert({ id: session.user.id, nome, telefone });
-    if (r.error) return erro(r.error.code === '23505' ? 'Este telefone já está cadastrado.' : r.error.message);
-    erro(); ciclo();
-  };
+}
+
+async function cicloPassageiro() {
+  try { await atualizarPassageiro(); }
+  finally {
+    if (session && perfil === 'passageiro') timerCiclo = setTimeout(cicloPassageiro, 4000);
+  }
 }
 
 $('chamar').onclick = () => {
@@ -108,30 +531,182 @@ $('chamar').onclick = () => {
   if (!navigator.geolocation) return erro('Seu aparelho não informa a localização.');
   $('chamar').disabled = true;
   navigator.geolocation.getCurrentPosition(async pos => {
-    const r = await db.rpc('chamar', { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude,
-      p_referencia: $('referencia').value.trim() || null });
+    const r = await db.rpc('chamar', {
+      p_lat: pos.coords.latitude,
+      p_lng: pos.coords.longitude,
+      p_referencia: $('p-referencia').value.trim() || null
+    });
     $('chamar').disabled = false;
     if (r.error) return erro(r.error.message);
-    atualizar();
-  }, () => { $('chamar').disabled = false; erro('Permita o acesso à localização para chamar.'); },
-  { enableHighAccuracy: true, timeout: 15000 });
+    atualizarPassageiro();
+  }, () => {
+    $('chamar').disabled = false;
+    erro('Permita o acesso à localização para chamar.');
+  }, { enableHighAccuracy: true, timeout: 15000 });
 };
-document.querySelectorAll('.cancelar').forEach(b => b.onclick = async () => {
-  const r = await db.rpc('cancelar', { p_chamado: chamado.id });
-  if (r.error) return erro(r.error.message);
-  atualizar();
+
+['p-cancelar-1', 'p-cancelar-2'].forEach(id => {
+  $(id).onclick = async () => {
+    const r = await db.rpc('cancelar', { p_chamado: chamado.id });
+    if (r.error) return erro(r.error.message);
+    atualizarPassageiro();
+  };
 });
+
 for (let n = 1; n <= 5; n++) {
   const b = document.createElement('button');
-  b.textContent = '☆'; b.setAttribute('aria-label', n + ' estrelas');
+  b.textContent = '☆';
+  b.setAttribute('aria-label', n + ' estrelas');
   b.onclick = async () => {
     const r = await db.rpc('avaliar', { p_chamado: chamado.id, p_estrelas: n });
     if (r.error) return erro(r.error.message);
-    atualizar();
+    atualizarPassageiro();
   };
-  $('estrelas').appendChild(b);
+  $('p-estrelas').appendChild(b);
 }
-$('pular').onclick = () => { pulado = String(chamado.id); try { localStorage.setItem('pulado', pulado); } catch {} atualizar(); };
+
+$('p-pular').onclick = () => {
+  pulado = String(chamado.id);
+  try { localStorage.setItem('pulado', pulado); } catch {}
+  atualizarPassageiro();
+};
+
+/* ================= FLUXO MOTOTÁXI ================= */
+function ligarSom() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    audio = audio || new AudioContext();
+    audio.resume();
+  } catch {}
+}
+
+function tocar() {
+  if (navigator.vibrate) navigator.vibrate([500, 200, 500]);
+  if (!audio) return;
+  [0, 0.25, 0.5].forEach((t, i) => {
+    const o = audio.createOscillator();
+    o.type = 'square';
+    o.frequency.value = i === 1 ? 1320 : 990;
+    o.connect(audio.destination);
+    o.start(audio.currentTime + t);
+    o.stop(audio.currentTime + t + 0.2);
+  });
+}
+
+setInterval(() => {
+  if (perfil === 'mototaxi' && !$('m-oferta').hidden) tocar();
+}, 1200);
+
+async function atualizarMoto() {
+  const r = await db.rpc('painel_moto');
+  if (r.error) return erro('Falha de conexão: ' + r.error.message);
+  const d = dadosMoto = r.data;
+  if (!d) return mostrar('completar-perfil');
+  if (!d.aprovado) return mostrar('m-espera');
+  $('m-status').textContent = 'Seu status: ' + d.status.toUpperCase();
+  if (d.corrida) {
+    const c = d.corrida;
+    $('m-corrida-dados').textContent = c.nome + (c.referencia ? '\nReferência: ' + c.referencia : '');
+    $('m-mapa').href = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
+    $('m-alerta').hidden = !c.alerta;
+    mostrar('m-corrida');
+  } else if (d.avaliar) {
+    mostrar('m-avaliar');
+  } else if (d.oferta) {
+    const o = d.oferta;
+    $('m-oferta-dados').textContent = o.nome + ' • nota ' + o.nota +
+      (o.distancia != null ? '\nA cerca de ' + o.distancia + ' m' : '') +
+      (o.referencia ? '\nReferência: ' + o.referencia : '');
+    mostrar('m-oferta', 'm-painel');
+  } else {
+    mostrar('m-painel');
+  }
+}
+
+async function enviarPosicao() {
+  if (posicao && dadosMoto && dadosMoto.aprovado && dadosMoto.status !== 'offline') {
+    await db.rpc('enviar_localizacao', { p_lat: posicao.latitude, p_lng: posicao.longitude });
+  }
+}
+
+async function cicloMoto() {
+  try { await enviarPosicao(); await atualizarMoto(); }
+  finally {
+    if (session && perfil === 'mototaxi') timerCiclo = setTimeout(cicloMoto, 3000);
+  }
+}
+
+function iniciarGPSMoto() {
+  if (watchId !== null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(
+    p => posicao = p.coords,
+    () => erro('Permita o acesso à localização e recarregue a página.'),
+    { enableHighAccuracy: true }
+  );
+}
+
+async function telaAcesa() {
+  try { await navigator.wakeLock.request('screen'); } catch {}
+}
+
+document.addEventListener('click', () => {
+  if (perfil === 'mototaxi') { ligarSom(); telaAcesa(); }
+});
+
+$('m-som').onclick = () => { ligarSom(); tocar(); };
+
+document.querySelectorAll('[data-s]').forEach(b => {
+  b.onclick = async () => {
+    erro();
+    const r = await db.rpc('mudar_status', { p_status: b.dataset.s });
+    if (r.error) erro(r.error.message);
+    atualizarMoto();
+  };
+});
+
+$('m-aceitar').onclick = async () => {
+  const r = await db.rpc('aceitar', { p_chamado: dadosMoto.oferta.id });
+  if (r.error) erro(r.error.message);
+  else if (r.data === false) erro('Este chamado não está mais disponível.');
+  else erro();
+  atualizarMoto();
+};
+
+$('m-finalizar').onclick = async () => {
+  const r = await db.rpc('finalizar', { p_chamado: dadosMoto.corrida.id });
+  if (r.error) erro(r.error.message);
+  atualizarMoto();
+};
+
+for (let n = 1; n <= 5; n++) {
+  const b = document.createElement('button');
+  b.textContent = '☆';
+  b.setAttribute('aria-label', n + ' estrelas');
+  b.onclick = async () => {
+    const r = await db.rpc('avaliar', { p_chamado: dadosMoto.avaliar, p_estrelas: n });
+    if (r.error) erro(r.error.message);
+    atualizarMoto();
+  };
+  $('m-estrelas').appendChild(b);
+}
+
+/* ================= INICIALIZAÇÃO ================= */
+async function iniciar() {
+  aplicarPerfilUI();
+  if (!window.supabase) return erro('Sem internet. Recarregue a página.');
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const { data } = await db.auth.getSession();
+  // Ignora sessões antigas anônimas (sem e-mail) para forçar login com CPF e senha
+  if (data.session && data.session.user && data.session.user.email) {
+    session = data.session;
+    await carregarPerfilLogado();
+  } else {
+    if (data.session) await db.auth.signOut();
+    mostrar('auth');
+  }
+}
+
 iniciar();
 </script>
 </body>
