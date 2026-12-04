@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotoMauá Piloto</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#17181a;color:#fff}
+main{max-width:420px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:14px}
+section{display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+h1{margin:0;font-size:28px}
+input,button,a.botao{font:inherit;font-size:18px;min-height:56px;border-radius:12px;box-sizing:border-box}
+input{border:1px solid #888;padding:0 14px;width:100%}
+button,a.botao{border:0;background:#d5d7da;color:#17181a;font-weight:700}
+a.botao{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#fff}
+.amarelo{background:#ffc400}.verde{background:#7be0a0}
+#botoes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#estrelas{display:flex;justify-content:space-between}
+#estrelas button{background:none;color:#ffc400;font-size:42px;padding:0}
+p{margin:0;font-size:18px;white-space:pre-line}
+#erro{color:#ff9d9d}
+</style>
+</head>
+<body>
+<main>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste)</strong>
+<p id="erro" role="alert" hidden></p>
+<p id="carregando">Carregando…</p>
+<section id="cadastro" hidden>
+  <h1>Cadastro do mototaxista</h1>
+  <input id="nome" placeholder="Nome completo" aria-label="Nome completo">
+  <input id="cpf" placeholder="CPF" aria-label="CPF" inputmode="numeric">
+  <input id="telefone" placeholder="Telefone com DDD" aria-label="Telefone com DDD" inputmode="tel">
+  <input id="colete" placeholder="Número do colete" aria-label="Número do colete">
+  <input id="placa" placeholder="Placa da moto" aria-label="Placa da moto">
+  <input id="cnh" placeholder="Número da CNH" aria-label="Número da CNH" inputmode="numeric">
+  <button class="amarelo" id="salvar">Enviar cadastro</button>
+</section>
+<section id="espera" hidden><h1>Cadastro em análise</h1><p>Aguarde a aprovação do administrador.</p></section>
+<section id="painel" hidden>
+  <p id="status"></p>
+  <div id="botoes">
+    <button class="verde" data-s="livre">Livre</button>
+    <button class="amarelo" data-s="ocupado">Ocupado</button>
+    <button data-s="offline">Offline</button>
+  </div>
+  <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
+</section>
+<section id="oferta" hidden>
+  <h1>Novo chamado!</h1><p id="oferta-dados"></p>
+  <button class="amarelo" id="aceitar" style="min-height:80px;font-size:26px">ACEITAR</button>
+</section>
+<section id="corrida" hidden>
+  <h1>Buscar passageiro</h1><p id="corrida-dados"></p>
+  <p id="alerta" class="amarelo" style="color:#17181a;padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
+  <a class="botao" id="mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
+  <button class="verde" id="finalizar">Finalizar corrida</button>
+</section>
+<section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $ = id => document.getElementById(id);
+let db, dados, posicao, audio, ultimaOferta, rodando = false;
+const telas = ['cadastro','espera','painel','oferta','corrida','avaliar'];
+function mostrar(...t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = !t.includes(x)); }
+function erro(m){ $('carregando').hidden = true; $('erro').textContent = m || ''; $('erro').hidden = !m; }
+async function rpc(f, a){ const r = await db.rpc(f, a); if (r.error) erro(r.error.message); return r; }
+
+function tocar(){
+  if (navigator.vibrate) navigator.vibrate([500,200,500]);
+  if (!audio) return;
+  const o = audio.createOscillator(); o.frequency.value = 880; o.connect(audio.destination);
+  o.start(); o.stop(audio.currentTime + 0.8);
+}
+async function atualizar(){
+  const r = await db.rpc('painel_moto');
+  if (r.error) return erro('Falha de conexão: ' + r.error.message);
+  const d = dados = r.data;
+  if (!d) return mostrar('cadastro');
+  if (!d.aprovado) return mostrar('espera');
+  $('status').textContent = 'Seu status: ' + d.status.toUpperCase();
+  if (d.corrida) {
+    const c = d.corrida;
+    $('corrida-dados').textContent = c.nome + (c.referencia ? '\nReferência: ' + c.referencia : '');
+    $('mapa').href = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
+    $('alerta').hidden = !c.alerta;
+    mostrar('corrida');
+  } else if (d.avaliar) mostrar('avaliar');
+  else if (d.oferta) {
+    const o = d.oferta;
+    $('oferta-dados').textContent = o.nome + ' • nota ' + (o.nota ?? 'Novo') +
+      (o.distancia != null ? '\nA cerca de ' + o.distancia + ' m' : '') +
+      (o.referencia ? '\nReferência: ' + o.referencia : '');
+    if (ultimaOferta !== o.id) { ultimaOferta = o.id; tocar(); }
+    mostrar('oferta','painel');
+  } else mostrar('painel');
+}
+async function enviarPosicao(){
+  if (posicao && dados && dados.aprovado && dados.status !== 'offline')
+    await db.rpc('enviar_localizacao', { p_lat: posicao.latitude, p_lng: posicao.longitude });
+}
+async function ciclo(){ try { await enviarPosicao(); await atualizar(); } finally { setTimeout(ciclo, 3000); } }
+function comecar(){
+  if (rodando) return; rodando = true;
+  navigator.geolocation.watchPosition(p => posicao = p.coords,
+    () => erro('Permita o acesso à localização e recarregue a página.'), { enableHighAccuracy: true });
+  ciclo();
+}
+async function telaAcesa(){ try { await navigator.wakeLock.request('screen'); } catch {} }
+
+async function iniciar(){
+  if (!window.supabase) return erro('Sem internet. Recarregue a página.');
+  // chave de sessão própria, para não misturar com a tela do passageiro
+  db = window.supabase.createClient('https://ppodgauobxbvaalkrrav.supabase.co',
+    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9', { auth: { storageKey: 'motomaua-moto' } });
+  let { data: { session } } = await db.auth.getSession();
+  if (!session) {
+    const r = await db.auth.signInAnonymously();
+    if (r.error) return erro('Não foi possível entrar: ' + r.error.message);
+    session = r.data.session;
+  }
+  $('salvar').onclick = async () => {
+    const v = id => $(id).value.trim(), num = id => v(id).replace(/\D/g,'');
+    if (!v('nome') || num('cpf').length !== 11 || num('telefone').length < 10 || !v('colete') || !v('placa') || !v('cnh'))
+      return erro('Preencha todos os campos. O CPF tem 11 números.');
+    const r = await db.from('mototaxistas').insert({ id: session.user.id, nome: v('nome'), cpf: num('cpf'),
+      telefone: num('telefone'), colete: v('colete'), placa: v('placa').toUpperCase(), cnh: v('cnh') });
+    if (r.error) return erro(r.error.code === '23505' ? 'CPF, telefone ou colete já cadastrado.' : r.error.message);
+    erro(); atualizar();
+  };
+  comecar();
+}
+document.addEventListener('click', () => {
+  try { audio = audio || new AudioContext(); audio.resume(); } catch {}
+  telaAcesa();
+});
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
+  erro(); await rpc('mudar_status', { p_status: b.dataset.s }); atualizar();
+});
+$('aceitar').onclick = async () => {
+  const r = await rpc('aceitar', { p_chamado: dados.oferta.id });
+  if (r.data === false) erro('Este chamado não está mais disponível.'); else if (!r.error) erro();
+  atualizar();
+};
+$('finalizar').onclick = async () => { await rpc('finalizar', { p_chamado: dados.corrida.id }); atualizar(); };
+for (let n = 1; n <= 5; n++) {
+  const b = document.createElement('button');
+  b.textContent = '☆'; b.setAttribute('aria-label', n + ' estrelas');
+  b.onclick = async () => { await rpc('avaliar', { p_chamado: dados.avaliar, p_estrelas: n }); atualizar(); };
+  $('estrelas').appendChild(b);
+}
+iniciar();
+</script>
+</body>
+</html>
