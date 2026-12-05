@@ -36,7 +36,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
   <button class="cancelar">Cancelar chamado</button>
 </section>
 <section id="aceito" hidden>
-  <h1>Mototaxista a caminho</h1>
+  <h1 id="titulo">Mototaxista a caminho</h1>
   <img alt="Foto do mototaxista" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto">
   <p id="dados" style="white-space:pre-line;font-size:20px"></p>
   <p>Confira o colete e a placa. O valor é combinado com ele.</p>
@@ -53,7 +53,15 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let db, chamado = null;
+let db, chamado = null, audio, avisado;
+function apitar(){
+  if (navigator.vibrate) navigator.vibrate([400,200,400]);
+  if (!audio) return;
+  [0, 0.4, 0.8].forEach(t => { const o = audio.createOscillator(); o.frequency.value = 1000;
+    o.connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.25); });
+}
+// o navegador só libera som depois de um toque
+document.addEventListener('click', () => { try { audio = audio || new AudioContext(); audio.resume(); } catch {} });
 const telas = ['inicio','procurando','aceito','avaliar'];
 function mostrar(t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = x !== t); }
 function erro(msg){ $('erro').textContent = msg || ''; $('erro').hidden = !msg; }
@@ -72,6 +80,9 @@ async function atualizar(){
   } else if (s === 'aceito') {
     $('dados').textContent = `${data.nome}\nColete: ${data.colete}\nPlaca: ${data.placa}\nNota: ${data.nota}`;
     mostrar('aceito');
+    $('titulo').textContent = data.chegou ? '📍 O mototaxista chegou!' : 'Mototaxista a caminho';
+    $('titulo').style.background = data.chegou ? '#ffc400' : '';
+    if (data.chegou && avisado !== data.id) { avisado = data.id; apitar(); }
     mostrarFoto(db, $('foto'), data.moto_id);
   } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
     mostrar('avaliar');

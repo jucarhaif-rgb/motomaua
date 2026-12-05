@@ -24,7 +24,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 5)</strong>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 6)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
@@ -48,6 +48,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
   <h1>Buscar passageiro</h1><img alt="Foto do passageiro" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto"><p id="corrida-dados"></p>
   <p id="alerta" class="amarelo" style="color:#17181a;padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
   <a class="botao" id="mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
+  <button class="amarelo" id="cheguei">📍 Cheguei</button>
   <button class="verde" id="finalizar">Finalizar corrida</button>
 </section>
 <section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div></section>
@@ -57,7 +58,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 <script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
-let db, dados, posicao, audio, rodando = false;
+let db, dados, posicao, audio, avisado, rodando = false;
 const telas = ['espera','painel','oferta','corrida','avaliar'];
 function mostrar(...t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = !t.includes(x)); }
 function erro(m){ $('carregando').hidden = true; $('erro').textContent = m || ''; $('erro').hidden = !m; }
@@ -109,6 +110,7 @@ async function atualizar(){
     $('corrida-dados').textContent = c.nome + (c.referencia ? '\nReferência: ' + c.referencia : '');
     $('mapa').href = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
     $('alerta').hidden = !c.alerta;
+    $('cheguei').textContent = avisado === c.id ? '✅ Passageiro avisado' : '📍 Cheguei';
     mostrar('corrida');
     mostrarFoto(db, $('foto'), c.passageiro_id);
   } else if (d.avaliar) mostrar('avaliar');
@@ -160,6 +162,11 @@ $('aceitar').onclick = async () => {
   atualizar();
 };
 $('recusar').onclick = async () => { await rpc('recusar', { p_chamado: dados.oferta.id }); atualizar(); };
+$('cheguei').onclick = async () => {
+  const id = dados.corrida.id, r = await rpc('cheguei', { p_chamado: id });
+  if (!r.error) { avisado = id; erro(); }
+  atualizar();
+};
 $('finalizar').onclick = async () => { await rpc('finalizar', { p_chamado: dados.corrida.id }); atualizar(); };
 for (let n = 1; n <= 5; n++) {
   const b = document.createElement('button');
