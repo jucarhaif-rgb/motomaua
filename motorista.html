@@ -27,16 +27,6 @@ p{margin:0;font-size:18px;white-space:pre-line}
 <strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
-<section id="cadastro" hidden>
-  <h1>Cadastro do mototaxista</h1>
-  <input id="nome" placeholder="Nome completo" aria-label="Nome completo">
-  <input id="cpf" placeholder="CPF" aria-label="CPF" inputmode="numeric">
-  <input id="telefone" placeholder="Telefone com DDD" aria-label="Telefone com DDD" inputmode="tel">
-  <input id="colete" placeholder="Número do colete" aria-label="Número do colete">
-  <input id="placa" placeholder="Placa da moto" aria-label="Placa da moto">
-  <input id="cnh" placeholder="Número da CNH" aria-label="Número da CNH" inputmode="numeric">
-  <button class="amarelo" id="salvar">Enviar cadastro</button>
-</section>
 <section id="espera" hidden><h1>Cadastro em análise</h1><p>Aguarde a aprovação do administrador.</p></section>
 <section id="painel" hidden>
   <p id="status"></p>
@@ -45,6 +35,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
     <button class="amarelo" data-s="ocupado">Ocupado</button>
     <button data-s="offline">Offline</button>
   </div>
+  <button id="som">🔔 Ativar e testar o som</button>
   <p>Mantenha esta tela aberta e acesa para receber chamados.</p>
 </section>
 <section id="oferta" hidden>
@@ -58,27 +49,39 @@ p{margin:0;font-size:18px;white-space:pre-line}
   <button class="verde" id="finalizar">Finalizar corrida</button>
 </section>
 <section id="avaliar" hidden><h1>Avalie o passageiro</h1><div id="estrelas"></div></section>
+<button id="sair">Sair da conta</button>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $ = id => document.getElementById(id);
-let db, dados, posicao, audio, ultimaOferta, rodando = false;
-const telas = ['cadastro','espera','painel','oferta','corrida','avaliar'];
+let db, dados, posicao, audio, rodando = false;
+const telas = ['espera','painel','oferta','corrida','avaliar'];
 function mostrar(...t){ $('carregando').hidden = true; telas.forEach(x => $(x).hidden = !t.includes(x)); }
 function erro(m){ $('carregando').hidden = true; $('erro').textContent = m || ''; $('erro').hidden = !m; }
 async function rpc(f, a){ const r = await db.rpc(f, a); if (r.error) erro(r.error.message); return r; }
 
+function ligarSom(){
+  try {
+    // no iPhone, toca mesmo com a chave de silencioso (versões recentes)
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    audio = audio || new AudioContext(); audio.resume();
+  } catch {}
+}
 function tocar(){
   if (navigator.vibrate) navigator.vibrate([500,200,500]);
   if (!audio) return;
-  const o = audio.createOscillator(); o.frequency.value = 880; o.connect(audio.destination);
-  o.start(); o.stop(audio.currentTime + 0.8);
+  [0, 0.25, 0.5].forEach((t, i) => {
+    const o = audio.createOscillator(); o.type = 'square'; o.frequency.value = i === 1 ? 1320 : 990;
+    o.connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.2);
+  });
 }
+// repete o alarme enquanto o chamado estiver na tela
+setInterval(() => { if (!$('oferta').hidden) tocar(); }, 1200);
 async function atualizar(){
   const r = await db.rpc('painel_moto');
   if (r.error) return erro('Falha de conexão: ' + r.error.message);
   const d = dados = r.data;
-  if (!d) return mostrar('cadastro');
+  if (!d) return location.replace('./');
   if (!d.aprovado) return mostrar('espera');
   $('status').textContent = 'Seu status: ' + d.status.toUpperCase();
   if (d.corrida) {
@@ -90,10 +93,9 @@ async function atualizar(){
   } else if (d.avaliar) mostrar('avaliar');
   else if (d.oferta) {
     const o = d.oferta;
-    $('oferta-dados').textContent = o.nome + ' • nota ' + (o.nota ?? 'Novo') +
+    $('oferta-dados').textContent = o.nome + ' • nota ' + o.nota +
       (o.distancia != null ? '\nA cerca de ' + o.distancia + ' m' : '') +
       (o.referencia ? '\nReferência: ' + o.referencia : '');
-    if (ultimaOferta !== o.id) { ultimaOferta = o.id; tocar(); }
     mostrar('oferta','painel');
   } else mostrar('painel');
 }
@@ -112,30 +114,17 @@ async function telaAcesa(){ try { await navigator.wakeLock.request('screen'); } 
 
 async function iniciar(){
   if (!window.supabase) return erro('Sem internet. Recarregue a página.');
-  // chave de sessão própria, para não misturar com a tela do passageiro
   db = window.supabase.createClient('https://ppodgauobxbvaalkrrav.supabase.co',
-    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9', { auth: { storageKey: 'motomaua-moto' } });
-  let { data: { session } } = await db.auth.getSession();
-  if (!session) {
-    const r = await db.auth.signInAnonymously();
-    if (r.error) return erro('Não foi possível entrar: ' + r.error.message);
-    session = r.data.session;
-  }
-  $('salvar').onclick = async () => {
-    const v = id => $(id).value.trim(), num = id => v(id).replace(/\D/g,'');
-    if (!v('nome') || num('cpf').length !== 11 || num('telefone').length < 10 || !v('colete') || !v('placa') || !v('cnh'))
-      return erro('Preencha todos os campos. O CPF tem 11 números.');
-    const r = await db.from('mototaxistas').insert({ id: session.user.id, nome: v('nome'), cpf: num('cpf'),
-      telefone: num('telefone'), colete: v('colete'), placa: v('placa').toUpperCase(), cnh: v('cnh') });
-    if (r.error) return erro(r.error.code === '23505' ? 'CPF, telefone ou colete já cadastrado.' : r.error.message);
-    erro(); atualizar();
-  };
+    'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return location.replace('./');
   comecar();
 }
 document.addEventListener('click', () => {
-  try { audio = audio || new AudioContext(); audio.resume(); } catch {}
+  ligarSom();
   telaAcesa();
 });
+$('som').onclick = () => { ligarSom(); tocar(); };
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
   erro(); await rpc('mudar_status', { p_status: b.dataset.s }); atualizar();
 });
@@ -151,6 +140,7 @@ for (let n = 1; n <= 5; n++) {
   b.onclick = async () => { await rpc('avaliar', { p_chamado: dados.avaliar, p_estrelas: n }); atualizar(); };
   $('estrelas').appendChild(b);
 }
+$('sair').onclick = async () => { await db.auth.signOut(); location.replace('./'); };
 iniciar();
 </script>
 </body>
