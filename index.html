@@ -158,13 +158,12 @@ body.modo-moto .estrelas button { color: #ffc400; }
   <p id="erro" role="alert" hidden></p>
   <p id="carregando">Carregando…</p>
 
-  <!-- 1. TELA DE LOGIN / CADASTRO DE ACESSO -->
+  <!-- 1. TELA DE LOGIN / CADASTRO POR CPF E SENHA -->
   <section id="auth" hidden>
     <h1 id="auth-titulo">Entrar como Passageiro</h1>
-    <input id="auth-cpf" placeholder="CPF (somente números)" inputmode="numeric" maxlength="14" autocomplete="username">
+    <input id="auth-cpf" placeholder="CPF (11 números)" inputmode="numeric" maxlength="14" autocomplete="username">
     <input id="auth-senha" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password">
 
-    <!-- Campos extras apenas quando clicar em "Criar cadastro" -->
     <div id="auth-campos-cadastro" style="display:flex;flex-direction:column;gap:14px" hidden>
       <input id="cad-nome" placeholder="Nome completo" autocomplete="name">
       <input id="cad-telefone" placeholder="Telefone com DDD" inputmode="tel" autocomplete="tel">
@@ -179,7 +178,7 @@ body.modo-moto .estrelas button { color: #ffc400; }
     <button type="button" class="link-btn" id="auth-alternar">Não tem cadastro? Fazer cadastro</button>
   </section>
 
-  <!-- 2. COMPLETAR PERFIL (caso a conta exista no outro perfil e entre pela primeira vez neste) -->
+  <!-- 2. COMPLETAR PERFIL (caso entre no outro perfil pela primeira vez) -->
   <section id="completar-perfil" hidden>
     <h1 id="comp-titulo">Completar cadastro</h1>
     <input id="comp-nome" placeholder="Nome completo">
@@ -263,7 +262,7 @@ const SUPABASE_KEY = 'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9';
 
 let db = null;
 let session = null;
-let perfil = localStorage.getItem('motomaua_perfil') || 'passageiro'; // 'passageiro' | 'mototaxi'
+let perfil = localStorage.getItem('motomaua_perfil') || 'passageiro';
 let modoCadastro = false;
 let chamado = null;
 let dadosMoto = null;
@@ -286,24 +285,22 @@ function mostrar(...ids) {
 
 function erro(msg) {
   $('carregando').hidden = true;
-  $('erro').textContent = msg || '';
-  $('erro').hidden = !msg;
+  $('erro').textContent = msg \vert{}\vert{} '';$('erro').hidden = !msg;
 }
 
 function somenteNumeros(v) {
   return (v || '').replace(/\D/g, '');
 }
 
-function cpfParaEmail(cpf) {
-  return `${somenteNumeros(cpf)}@cpf.motomaua.app`;
+function chaveAcessoCpf(cpf) {
+  return `cpf${somenteNumeros(cpf)}@motomaua.com`;
 }
 
 function aplicarPerfilUI() {
   const ehMoto = perfil === 'mototaxi';
   document.body.classList.toggle('modo-moto', ehMoto);
   $('tab-passageiro').classList.toggle('ativo', !ehMoto);
-  $('tab-mototaxi').classList.toggle('ativo', ehMoto);
-  $('subtitulo').textContent = ehMoto ? 'painel do mototaxista' : 'chamou, chegou.';
+  $('tab-mototaxi').classList.toggle('ativo', ehMoto);$('subtitulo').textContent = ehMoto ? 'painel do mototaxista' : 'chamou, chegou.';
   $('cad-campos-moto').hidden = !ehMoto;
   $('comp-campos-moto').hidden = !ehMoto;
   atualizarTextoAuth();
@@ -319,7 +316,6 @@ function atualizarTextoAuth() {
   $('auth-campos-cadastro').hidden = !modoCadastro;
 }
 
-// Alternar botão seletor Passageiro / Mototáxi
 document.querySelectorAll('[data-perfil]').forEach(btn => {
   btn.onclick = () => {
     const novo = btn.dataset.perfil;
@@ -335,7 +331,6 @@ document.querySelectorAll('[data-perfil]').forEach(btn => {
   };
 });
 
-// Alternar Login <-> Fazer Cadastro
 $('auth-alternar').onclick = () => {
   erro();
   modoCadastro = !modoCadastro;
@@ -350,8 +345,16 @@ function pararCiclo() {
   }
 }
 
+// Verifica se o CPF já existe em passageiros ou mototaxistas para impedir duplicidade
+async function cpfJaExiste(cpf) {
+  const p = await db.from('passageiros').select('id').eq('cpf', cpf).maybeSingle();
+  if (p.data) return 'passageiro';
+  const m = await db.from('mototaxistas').select('id').eq('cpf', cpf).maybeSingle();
+  if (m.data) return 'mototaxi';
+  return null;
+}
+
 async function salvarPassageiro(userId, nome, telefone, cpf) {
-  // Tenta salvar com CPF; se a coluna ainda não existir na tabela, salva sem CPF
   let r = await db.from('passageiros').insert({ id: userId, nome, telefone, cpf });
   if (r.error && /column .*cpf.* does not exist/i.test(r.error.message)) {
     r = await db.from('passageiros').insert({ id: userId, nome, telefone });
@@ -371,7 +374,6 @@ async function salvarMototaxista(userId, dados) {
   });
 }
 
-// Submit de Login ou Cadastro
 $('auth-enviar').onclick = async () => {
   erro();
   const cpf = somenteNumeros($('auth-cpf').value);
@@ -380,19 +382,17 @@ $('auth-enviar').onclick = async () => {
   if (cpf.length !== 11) return erro('Informe um CPF válido com 11 números.');
   if (senha.length < 6) return erro('A senha deve ter pelo menos 6 caracteres.');
 
-  const email = cpfParaEmail(cpf);
+  const credencial = chaveAcessoCpf(cpf);
   $('auth-enviar').disabled = true;
 
   try {
     if (!modoCadastro) {
-      // LOGIN
-      const r = await db.auth.signInWithPassword({ email, password: senha });
+      const r = await db.auth.signInWithPassword({ email: credencial, password: senha });
       if (r.error) return erro('CPF ou senha incorretos.');
       session = r.data.session;
       $('btn-sair').hidden = false;
       await carregarPerfilLogado();
     } else {
-      // CADASTRO
       const nome = $('cad-nome').value.trim();
       const telefone = somenteNumeros($('cad-telefone').value);
       if (!nome || telefone.length < 10) return erro('Preencha nome completo e telefone com DDD.');
@@ -406,17 +406,22 @@ $('auth-enviar').onclick = async () => {
         extrasMoto = { nome, cpf, telefone, colete, placa, cnh };
       }
 
-      const sign = await db.auth.signUp({ email, password: senha });
+      // Bloqueia duplicidade de CPF em ambos os perfis
+      const existente = await cpfJaExiste(cpf);
+      if (existente) {
+        return erro(`Este CPF já está cadastrado como ${existente === 'mototaxi' ? 'Mototáxi' : 'Passageiro'}. Use a opção "Fazer login".`);
+      }
+
+      const sign = await db.auth.signUp({ email: credencial, password: senha });
       if (sign.error) {
         return erro(sign.error.message.includes('already registered')
           ? 'Este CPF já possui cadastro. Clique em "Já tem cadastro? Fazer login".'
           : sign.error.message);
       }
 
-      // Caso o Supabase não retorne sessão imediata, faz login em seguida
       session = sign.data.session;
       if (!session) {
-        const loginAfter = await db.auth.signInWithPassword({ email, password: senha });
+        const loginAfter = await db.auth.signInWithPassword({ email: credencial, password: senha });
         if (loginAfter.error) return erro(loginAfter.error.message);
         session = loginAfter.data.session;
       }
@@ -427,7 +432,7 @@ $('auth-enviar').onclick = async () => {
 
       if (ins.error) {
         return erro(ins.error.code === '23505'
-          ? 'CPF, telefone ou colete já cadastrado.'
+          ? 'Este CPF, telefone ou colete já está cadastrado.'
           : ins.error.message);
       }
 
@@ -439,7 +444,6 @@ $('auth-enviar').onclick = async () => {
   }
 };
 
-// Verifica se o usuário logado já possui registro no perfil selecionado
 async function carregarPerfilLogado() {
   pararCiclo();
   $('carregando').hidden = false;
@@ -449,8 +453,7 @@ async function carregarPerfilLogado() {
     const p = await db.from('passageiros').select('id').eq('id', session.user.id).maybeSingle();
     if (p.error) return erro(p.error.message);
     if (!p.data) {
-      $('comp-titulo').textContent = 'Completar cadastro de Passageiro';
-      $('comp-campos-moto').hidden = true;
+      $('comp-titulo').textContent = 'Completar cadastro de Passageiro';$('comp-campos-moto').hidden = true;
       return mostrar('completar-perfil');
     }
     cicloPassageiro();
@@ -474,6 +477,11 @@ $('comp-salvar').onclick = async () => {
   const cpf = somenteNumeros((session.user.email || '').split('@')[0]);
   if (!nome || telefone.length < 10) return erro('Preencha nome e telefone com DDD.');
 
+  const existente = await cpfJaExiste(cpf);
+  if (existente && existente === perfil) {
+    return erro('Este CPF já está cadastrado neste perfil.');
+  }
+
   let r;
   if (perfil === 'passageiro') {
     r = await salvarPassageiro(session.user.id, nome, telefone, cpf);
@@ -484,11 +492,10 @@ $('comp-salvar').onclick = async () => {
     if (!colete || !placa || !cnh) return erro('Preencha colete, placa e CNH.');
     r = await salvarMototaxista(session.user.id, { nome, cpf, telefone, colete, placa, cnh });
   }
-  if (r.error) return erro(r.error.code === '23505' ? 'Dados já cadastrados.' : r.error.message);
+  if (r.error) return erro(r.error.code === '23505' ? 'Este CPF ou dado já está cadastrado.' : r.error.message);
   carregarPerfilLogado();
 };
 
-// Sair da conta
 $('btn-sair').onclick = async () => {
   pararCiclo();
   await db.auth.signOut();
@@ -604,110 +611,4 @@ async function atualizarMoto() {
   if (!d) return mostrar('completar-perfil');
   if (!d.aprovado) return mostrar('m-espera');
   $('m-status').textContent = 'Seu status: ' + d.status.toUpperCase();
-  if (d.corrida) {
-    const c = d.corrida;
-    $('m-corrida-dados').textContent = c.nome + (c.referencia ? '\nReferência: ' + c.referencia : '');
-    $('m-mapa').href = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
-    $('m-alerta').hidden = !c.alerta;
-    mostrar('m-corrida');
-  } else if (d.avaliar) {
-    mostrar('m-avaliar');
-  } else if (d.oferta) {
-    const o = d.oferta;
-    $('m-oferta-dados').textContent = o.nome + ' • nota ' + o.nota +
-      (o.distancia != null ? '\nA cerca de ' + o.distancia + ' m' : '') +
-      (o.referencia ? '\nReferência: ' + o.referencia : '');
-    mostrar('m-oferta', 'm-painel');
-  } else {
-    mostrar('m-painel');
-  }
-}
-
-async function enviarPosicao() {
-  if (posicao && dadosMoto && dadosMoto.aprovado && dadosMoto.status !== 'offline') {
-    await db.rpc('enviar_localizacao', { p_lat: posicao.latitude, p_lng: posicao.longitude });
-  }
-}
-
-async function cicloMoto() {
-  try { await enviarPosicao(); await atualizarMoto(); }
-  finally {
-    if (session && perfil === 'mototaxi') timerCiclo = setTimeout(cicloMoto, 3000);
-  }
-}
-
-function iniciarGPSMoto() {
-  if (watchId !== null || !navigator.geolocation) return;
-  watchId = navigator.geolocation.watchPosition(
-    p => posicao = p.coords,
-    () => erro('Permita o acesso à localização e recarregue a página.'),
-    { enableHighAccuracy: true }
-  );
-}
-
-async function telaAcesa() {
-  try { await navigator.wakeLock.request('screen'); } catch {}
-}
-
-document.addEventListener('click', () => {
-  if (perfil === 'mototaxi') { ligarSom(); telaAcesa(); }
-});
-
-$('m-som').onclick = () => { ligarSom(); tocar(); };
-
-document.querySelectorAll('[data-s]').forEach(b => {
-  b.onclick = async () => {
-    erro();
-    const r = await db.rpc('mudar_status', { p_status: b.dataset.s });
-    if (r.error) erro(r.error.message);
-    atualizarMoto();
-  };
-});
-
-$('m-aceitar').onclick = async () => {
-  const r = await db.rpc('aceitar', { p_chamado: dadosMoto.oferta.id });
-  if (r.error) erro(r.error.message);
-  else if (r.data === false) erro('Este chamado não está mais disponível.');
-  else erro();
-  atualizarMoto();
-};
-
-$('m-finalizar').onclick = async () => {
-  const r = await db.rpc('finalizar', { p_chamado: dadosMoto.corrida.id });
-  if (r.error) erro(r.error.message);
-  atualizarMoto();
-};
-
-for (let n = 1; n <= 5; n++) {
-  const b = document.createElement('button');
-  b.textContent = '☆';
-  b.setAttribute('aria-label', n + ' estrelas');
-  b.onclick = async () => {
-    const r = await db.rpc('avaliar', { p_chamado: dadosMoto.avaliar, p_estrelas: n });
-    if (r.error) erro(r.error.message);
-    atualizarMoto();
-  };
-  $('m-estrelas').appendChild(b);
-}
-
-/* ================= INICIALIZAÇÃO ================= */
-async function iniciar() {
-  aplicarPerfilUI();
-  if (!window.supabase) return erro('Sem internet. Recarregue a página.');
-  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-  const { data } = await db.auth.getSession();
-  // Ignora sessões antigas anônimas (sem e-mail) para forçar login com CPF e senha
-  if (data.session && data.session.user && data.session.user.email) {
-    session = data.session;
-    await carregarPerfilLogado();
-  } else {
-    if (data.session) await db.auth.signOut();
-    mostrar('auth');
-  }
-}
-
-iniciar();
-</script>
-</body>
-</html>
+  if (d.corr
