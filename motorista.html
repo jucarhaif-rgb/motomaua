@@ -24,10 +24,11 @@ p{margin:0;font-size:18px;white-space:pre-line}
 </head>
 <body>
 <main>
-<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 4)</strong>
+<strong style="font-size:24px;color:#ffc400">MotoMauá Piloto (teste 5)</strong>
 <p id="erro" role="alert" hidden></p>
 <p id="carregando">Carregando…</p>
 <button id="som" class="amarelo"></button>
+<p id="mensalidade"></p>
 <section id="espera" hidden><h1>Cadastro em análise</h1><p>Aguarde a aprovação do administrador.</p></section>
 <section id="painel" hidden>
   <p id="status"></p>
@@ -41,9 +42,10 @@ p{margin:0;font-size:18px;white-space:pre-line}
 <section id="oferta" hidden>
   <h1>Novo chamado!</h1><p id="oferta-dados"></p>
   <button class="amarelo" id="aceitar" style="min-height:80px;font-size:26px">ACEITAR</button>
+  <button id="recusar">Recusar</button>
 </section>
 <section id="corrida" hidden>
-  <h1>Buscar passageiro</h1><p id="corrida-dados"></p>
+  <h1>Buscar passageiro</h1><img alt="Foto do passageiro" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto"><p id="corrida-dados"></p>
   <p id="alerta" class="amarelo" style="color:#17181a;padding:14px" hidden>Você está a caminho? O chamado pode ser repassado.</p>
   <a class="botao" id="mapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
   <button class="verde" id="finalizar">Finalizar corrida</button>
@@ -52,6 +54,7 @@ p{margin:0;font-size:18px;white-space:pre-line}
 <button id="sair">Sair da conta</button>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
 let db, dados, posicao, audio, rodando = false;
@@ -98,6 +101,8 @@ async function atualizar(){
   const d = dados = r.data;
   if (!d) return location.replace('./');
   if (!d.aprovado) return mostrar('espera');
+  $('mensalidade').textContent = d.vencido ? 'Mensalidade vencida: você não receberá chamados. Fale com o administrador.'
+    : d.pago_ate ? 'Acesso pago ou grátis até ' + d.pago_ate.split('-').reverse().join('/') : '';
   $('status').textContent = 'Seu status: ' + d.status.toUpperCase();
   if (d.corrida) {
     const c = d.corrida;
@@ -105,6 +110,7 @@ async function atualizar(){
     $('mapa').href = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
     $('alerta').hidden = !c.alerta;
     mostrar('corrida');
+    mostrarFoto(db, $('foto'), c.passageiro_id);
   } else if (d.avaliar) mostrar('avaliar');
   else if (d.oferta) {
     const o = d.oferta;
@@ -136,6 +142,7 @@ async function iniciar(){
     'sb_publishable_KI9t-r9ApLs5aWRIDwsHog_0E6J2pN9');
   const { data: { session } } = await db.auth.getSession();
   if (!session) return location.replace('./');
+  await exigirFoto(db, session.user.id, 'mototaxistas');
   comecar();
 }
 document.addEventListener('click', () => {
@@ -152,6 +159,7 @@ $('aceitar').onclick = async () => {
   if (r.data === false) erro('Este chamado não está mais disponível.'); else if (!r.error) erro();
   atualizar();
 };
+$('recusar').onclick = async () => { await rpc('recusar', { p_chamado: dados.oferta.id }); atualizar(); };
 $('finalizar').onclick = async () => { await rpc('finalizar', { p_chamado: dados.corrida.id }); atualizar(); };
 for (let n = 1; n <= 5; n++) {
   const b = document.createElement('button');

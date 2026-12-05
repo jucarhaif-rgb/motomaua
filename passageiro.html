@@ -37,6 +37,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 </section>
 <section id="aceito" hidden>
   <h1>Mototaxista a caminho</h1>
+  <img alt="Foto do mototaxista" hidden style="width:140px;height:140px;object-fit:cover;border-radius:12px" id="foto">
   <p id="dados" style="white-space:pre-line;font-size:20px"></p>
   <p>Confira o colete e a placa. O valor é combinado com ele.</p>
   <button class="cancelar">Cancelar chamado</button>
@@ -49,6 +50,7 @@ button{border:1px solid #17181a;background:#fff;color:#17181a;font-weight:600}
 <button id="sair">Sair da conta</button>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
 let db, chamado = null;
@@ -70,6 +72,7 @@ async function atualizar(){
   } else if (s === 'aceito') {
     $('dados').textContent = `${data.nome}\nColete: ${data.colete}\nPlaca: ${data.placa}\nNota: ${data.nota}`;
     mostrar('aceito');
+    mostrarFoto(db, $('foto'), data.moto_id);
   } else if (s === 'finalizado' && !data.avaliado && String(data.id) !== pulado) {
     mostrar('avaliar');
   } else mostrar('inicio');
@@ -94,6 +97,7 @@ async function iniciar(){
   const r = await db.from('passageiros').select('id').eq('id', session.user.id).maybeSingle();
   if (r.error) { $('carregando').hidden = true; return erro(r.error.message); }
   if (!r.data) return location.replace('./');
+  await exigirFoto(db, session.user.id, 'passageiros');
   ciclo();
 }
 

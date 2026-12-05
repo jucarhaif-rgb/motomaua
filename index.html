@@ -40,12 +40,14 @@ button[aria-pressed=true],.principal{background:#ffc400;border-color:#ffc400}
       <input id="placa" placeholder="Placa da moto" aria-label="Placa da moto">
       <input id="cnh" placeholder="Número da CNH" aria-label="Número da CNH">
     </div>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="aceito" style="width:28px;min-height:28px"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos e a Política de Privacidade</a></span></label>
   </div>
   <button class="principal" id="enviar">Entrar</button>
 </form>
 <a href="https://wa.me/5592992219439?text=Ol%C3%A1%2C%20esqueci%20minha%20senha%20do%20MotoMau%C3%A1." target="_blank" rel="noopener" style="min-height:48px;display:flex;align-items:center;justify-content:center;color:#17181a;font-weight:700">Esqueci minha senha (WhatsApp)</a>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=5"></script>
 <script>
 const $ = id => document.getElementById(id);
 let db, criando = false, moto = false;
@@ -79,6 +81,8 @@ function completar(){ criando = true; desenhar(); erro('Complete seu cadastro: c
 async function enviar(){
   const cpf = num('cpf'), password = $('senha').value;
   if (cpf.length !== 11 || password.length < 6) return erro('Informe o CPF (11 números) e a senha (mínimo 6).');
+  if (criando && !cpfValido(cpf)) return erro('CPF inválido. Confira os números.');
+  if (criando && !$('aceito').checked) return erro('Para se cadastrar, aceite os termos.');
   if (criando && (!v('nome') || num('telefone').length < 10 || (moto && (!v('colete') || !v('placa') || !v('cnh')))))
     return erro('Preencha todos os campos.');
   // o CPF vira um identificador interno de login; nenhum e-mail é enviado
@@ -90,7 +94,7 @@ async function enviar(){
   const id = r.data.session.user.id;
   if (await abrir(id)) return;
   if (!criando) return completar();
-  const base = { id, nome: v('nome'), telefone: num('telefone') };
+  const base = { id, nome: v('nome'), telefone: num('telefone'), termos_em: new Date().toISOString() };
   const g = moto
     ? await db.from('mototaxistas').insert({ ...base, cpf, colete: v('colete'), placa: v('placa').toUpperCase(), cnh: v('cnh') })
     : await db.from('passageiros').insert(base);
