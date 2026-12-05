@@ -64,6 +64,8 @@ $('t-moto').onclick = () => { moto = true; desenhar(); };
 
 // abre a tela certa; devolve false se a conta ainda não tem cadastro
 async function abrir(id){
+  const adm = await db.rpc('sou_admin');
+  if (adm.data === true) { location.replace('admin.html'); return true; }
   for (const [tabela, pagina] of [['mototaxistas','motorista.html'], ['passageiros','passageiro.html']]) {
     const r = await db.from(tabela).select('id').eq('id', id).maybeSingle();
     if (r.error) throw r.error;
